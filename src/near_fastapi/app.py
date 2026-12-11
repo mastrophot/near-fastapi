@@ -1,12 +1,24 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import FastAPI, HTTPException, Query
 
 from .config import settings
 from .models import AccountPath, ContractViewRequest, ContractViewResponse, ErrorResponse, Network, NetworkInfo
 from .near_client import NearRPCClient, NearRPCError
+
+
+def _redact_rpc_url(raw_url: str) -> str:
+    try:
+        parts = urlsplit(raw_url)
+        host = parts.hostname or ""
+        if parts.port:
+            host = f"{host}:{parts.port}"
+        return urlunsplit((parts.scheme, host, parts.path, "", ""))
+    except Exception:
+        return "redacted"
 
 
 def create_app() -> FastAPI:
@@ -25,8 +37,8 @@ def create_app() -> FastAPI:
     @app.get("/v1/networks", response_model=list[NetworkInfo])
     async def networks() -> list[NetworkInfo]:
         return [
-            NetworkInfo(network=Network.mainnet, rpc_url=settings.mainnet_rpc_url),
-            NetworkInfo(network=Network.testnet, rpc_url=settings.testnet_rpc_url),
+            NetworkInfo(network=Network.mainnet, rpc_url=_redact_rpc_url(settings.mainnet_rpc_url)),
+            NetworkInfo(network=Network.testnet, rpc_url=_redact_rpc_url(settings.testnet_rpc_url)),
         ]
 
     @app.get("/v1/status")
